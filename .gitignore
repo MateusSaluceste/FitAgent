@@ -1,0 +1,39 @@
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+*.iml
+
+# Backend Node.js
+backend/node_modules/
+backend/dist/
+backend/.env
+backend/tmp_embed_test.mjs
+
+# Env files
+.env
+.env.local
+.env.production
+
+# IDE
+.claude/
+.codex/
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+
+# Local tool state
+supabase/.temp/
+ROBLOX_MCP_SETUP.md
+/index.html
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
