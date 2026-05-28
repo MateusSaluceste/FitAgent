@@ -13,8 +13,10 @@ class SupabaseDataService {
     String? goal,
     List<String>? dietaryRestrictions,
     String? biotype,
+    String? bodyType,
     String? medicalRestrictions,
     String? preferredDivision,
+    String? preferredMethodology,
   }) async {
     await _client.from('profiles').upsert({
       'id': userId,
@@ -24,8 +26,10 @@ class SupabaseDataService {
       'goal': goal,
       'dietary_restrictions': dietaryRestrictions ?? [],
       'biotype': biotype,
+      'body_type': bodyType ?? biotype,
       'medical_restrictions': medicalRestrictions,
       'preferred_division': preferredDivision,
+      'preferred_methodology': preferredMethodology,
       'onboarding_complete': true,
       'updated_at': DateTime.now().toIso8601String(),
     });

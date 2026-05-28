@@ -222,9 +222,11 @@ class AppState extends ChangeNotifier {
     required double heightCm,
     required String goal,
     String? biotype,
+    String? bodyType,
     String? medicalRestrictions,
     List<String>? dietaryRestrictions,
     String? preferredDivision,
+    String? preferredMethodology,
   }) async {
     final id = _userId ?? Supabase.instance.client.auth.currentUser?.id;
     if (id == null) return;
@@ -235,9 +237,12 @@ class AppState extends ChangeNotifier {
       weightKg: weightKg.round(),
       heightCm: heightCm.round(),
       biotype: biotype ?? _user.biotype,
+      bodyType: bodyType ?? _user.bodyType,
       goal: goal,
       medicalRestrictions: medicalRestrictions ?? _user.medicalRestrictions,
       preferredDivision: preferredDivision ?? _user.preferredDivision,
+      preferredMethodology:
+          preferredMethodology ?? _user.preferredMethodology,
     );
     notifyListeners();
 
@@ -249,8 +254,11 @@ class AppState extends ChangeNotifier {
       goal: goal,
       dietaryRestrictions: dietaryRestrictions,
       biotype: biotype ?? _user.biotype,
+      bodyType: bodyType ?? _user.bodyType,
       medicalRestrictions: medicalRestrictions,
       preferredDivision: preferredDivision ?? _user.preferredDivision,
+      preferredMethodology:
+          preferredMethodology ?? _user.preferredMethodology,
     );
   }
 
@@ -307,12 +315,16 @@ class AppState extends ChangeNotifier {
       weightKg: ((profile['weight_kg'] as num?)?.round()) ?? _user.weightKg,
       heightCm: ((profile['height_cm'] as num?)?.round()) ?? _user.heightCm,
       biotype: (profile['biotype'] as String?) ?? _user.biotype,
+      bodyType: (profile['body_type'] as String?) ?? _user.bodyType,
       goal: (profile['goal'] as String?) ?? _user.goal,
       medicalRestrictions:
           (profile['medical_restrictions'] as String?) ??
           _user.medicalRestrictions,
       preferredDivision:
           (profile['preferred_division'] as String?) ?? _user.preferredDivision,
+      preferredMethodology:
+          (profile['preferred_methodology'] as String?) ??
+          _user.preferredMethodology,
     );
     _weeklyPoints = (profile['weekly_points'] as int?) ?? _weeklyPoints;
     _lifetimePoints = (profile['total_points'] as int?) ?? _lifetimePoints;

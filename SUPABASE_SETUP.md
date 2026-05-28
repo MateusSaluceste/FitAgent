@@ -1,84 +1,110 @@
-# FitAgent - Configuracao do Supabase e Backend
+# Supabase Setup - FitAgent
 
-## Variaveis de ambiente necessarias
+Este guia descreve como configurar o Supabase usado pelo FitAgent.
 
-Crie um arquivo `.env` na raiz do projeto, no mesmo nivel de `backend/` e `lib/`:
+## 1. Criar projeto
 
-```env
-SUPABASE_URL=https://SEU_PROJETO.supabase.co
-SUPABASE_ANON_KEY=sua_anon_key_aqui
-SUPABASE_SERVICE_ROLE_KEY=sua_service_role_key_aqui
-GEMINI_API_KEY=sua_chave_gemini_aqui
-GEMINI_MODEL=gemini-2.5-flash
-GEMINI_EMBEDDING_MODEL=gemini-embedding-001
-PORT=3000
+Crie um projeto no Supabase e copie:
+
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+Coloque essas variaveis no `.env` da raiz do projeto. A chave `service_role` deve ficar somente no backend.
+
+## 2. Aplicar migrations
+
+Preferencialmente use Supabase CLI:
+
+```bash
+npx supabase db push
 ```
 
-## Onde encontrar as chaves
+Se for aplicar manualmente pelo SQL Editor, execute os arquivos em `supabase/migrations/` em ordem:
 
-1. `SUPABASE_URL` e `SUPABASE_ANON_KEY`: Supabase Dashboard > Project Settings > API.
-2. `SUPABASE_SERVICE_ROLE_KEY`: Supabase Dashboard > Project Settings > API > `service_role`. Nunca exponha essa chave no Flutter.
-3. `GEMINI_API_KEY`: Google AI Studio em `https://aistudio.google.com`.
+```text
+0001_init.sql
+0002_enable_pgvector.sql
+0003_exercise_library.sql
+0004_user_data_persistence.sql
+0005_vector_search_function.sql
+0006_idempotency_constraints.sql
+0007_meal_library.sql
+0008_real_methodologies_vector_filters.sql
+0009_align_vector_dimensions_768.sql
+0010_prioritize_exact_vector_filters.sql
+```
 
-## Setup inicial
+## 3. Tabelas principais
 
-### 1. Rodar migrations do banco
+- `profiles`: perfil, onboarding, pontos e preferencias.
+- `daily_checkins`: agua, sono e peso por dia.
+- `workout_plans`: plano semanal de treino.
+- `diet_plans`: plano semanal de dieta.
+- `chat_history`: historico do chat.
+- `exercise_library`: catalogo vetorial de exercicios.
+- `meal_library`: catalogo vetorial de refeicoes.
 
-No Supabase Dashboard > SQL Editor, execute em ordem:
+## 4. pgvector
 
-1. `supabase/migrations/0001_init.sql`
-2. `supabase/migrations/0002_enable_pgvector.sql`
-3. `supabase/migrations/0003_exercise_library.sql`
-4. `supabase/migrations/0004_user_data_persistence.sql`
-5. `supabase/migrations/0005_vector_search_function.sql`
-6. `supabase/migrations/0006_idempotency_constraints.sql`
+O projeto usa a extensao `vector` e embeddings de 768 dimensoes.
 
-Se voce ja rodou as primeiras migrations antes desta atualizacao, execute apenas a `0006` no SQL Editor antes de rodar o seed novamente.
+As principais RPCs sao:
 
-### 2. Popular catalogo de exercicios
+- `search_exercises`
+- `search_exercises_by_division`
+- `search_meals`
+
+Essas funcoes filtram por divisao, metodologia, objetivo e biotipo.
+
+## 5. Seed vetorial
+
+Depois das migrations:
 
 ```bash
 cd backend
+npm install
 npm run seed:exercises
 ```
 
-### 3. Configurar email de login por codigo
+O seed usa `GEMINI_API_KEY` para gerar embeddings e popula:
 
-O app espera um codigo de 6 digitos. No Supabase, o conteudo do email e configurado no Dashboard:
+- exercicios com metodologias Cariani, Muzy, Ramon Dino, Balestrin e geral;
+- exercicios especificos por biotipo;
+- refeicoes por objetivo e biotipo.
 
-1. Va em Authentication > Emails > Magic Link.
-2. Troque o assunto para algo como `Seu codigo do FitAgent`.
-3. Troque o corpo do email para mostrar o token, por exemplo:
+## 6. Auth
 
-```html
-<h2>Seu codigo do FitAgent</h2>
-<p>Use este codigo para entrar no app:</p>
-<h1>{{ .Token }}</h1>
-<p>Se voce nao pediu este acesso, ignore este email.</p>
+O app usa login por magic link:
+
+1. Va em Supabase Dashboard > Authentication > Email Templates.
+2. Configure o template de Magic Link.
+3. Em producao, configure as URLs permitidas/redirects do dominio onde o Flutter Web sera hospedado.
+
+Para testar localmente, o frontend roda em:
+
+```text
+http://localhost:8080
 ```
 
-4. Salve o template.
+O backend roda em:
 
-Depois disso, quando o app chamar o login por email, o Supabase vai enviar o codigo em vez de um email apenas com link. A sessao do Supabase fica salva no aparelho/navegador; entao, depois de entrar uma vez, o app abre logado nas proximas vezes ate o usuario tocar em sair.
-
-### 4. Subir o backend
-
-```bash
-cd backend
-npm run start:dev
+```text
+http://localhost:3000/api
 ```
 
-### 5. Rodar o app Flutter
+## 7. Variaveis de ambiente esperadas
 
-```bash
-flutter run \
-  --dart-define=SUPABASE_URL=https://SEU_PROJETO.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=sua_anon_key_aqui
+```env
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=openai/gpt-4o-mini
+PORT=3000
 ```
 
-## Arquitetura
-
-- Supabase Postgres: perfil, check-ins, treinos, dieta e chat.
-- pgvector: catalogo de exercicios com embeddings semanticos.
-- NestJS: validacao de sessao, busca vetorial RAG e chamada ao Gemini.
-- Gemini: coach de IA com contexto relevante do catalogo.
+`OPENROUTER_API_KEY` e opcional, mas recomendado para fallback quando o Gemini atingir cota.

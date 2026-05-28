@@ -28,8 +28,8 @@ export class EmbeddingService {
   }
 
   /**
-   * Gera embedding vetorial de 3072 dimensões para um texto.
-   * Usado tanto para indexar exercícios quanto para buscar por query do usuário.
+   * Gera embedding vetorial de 768 dimensoes para o pgvector do projeto.
+   * Usado tanto para indexar exercicios quanto para buscar por query do usuario.
    */
   async generateEmbedding(text: string): Promise<number[]> {
     try {
@@ -39,7 +39,7 @@ export class EmbeddingService {
 
       const result = await model.embedContent({
         content: { role: 'user', parts: [{ text }] },
-        outputDimensionality: 3072,
+        outputDimensionality: 768,
       } as Parameters<typeof model.embedContent>[0]);
       return result.embedding.values;
     } catch (error) {
