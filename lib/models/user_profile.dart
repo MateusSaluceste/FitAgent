@@ -6,6 +6,8 @@ class UserProfile {
     required this.biotype,
     required this.goal,
     required this.medicalRestrictions,
+    this.bodyType,
+    this.preferredMethodology = 'geral',
     this.preferredDivision = 'FULLBODY',
   });
 
@@ -15,5 +17,7 @@ class UserProfile {
   final String biotype;
   final String goal;
   final String medicalRestrictions;
+  final String? bodyType;
+  final String preferredMethodology;
   final String preferredDivision;
 }

@@ -18,6 +18,8 @@ interface Exercise {
   reps_recommended: string;
   rest_seconds: number;
   division_day: string;
+  methodology?: 'cariani' | 'muzy' | 'ramon_dino' | 'balestrin' | 'geral';
+  body_type?: 'ectomorfo' | 'mesomorfo' | 'endomorfo' | null;
 }
 
 interface Meal {
@@ -25,13 +27,316 @@ interface Meal {
   description: string;
   meal_type: string;
   objective: string;
+  body_type?: 'ectomorfo' | 'mesomorfo' | 'endomorfo' | null;
   macros_approx: string;
   ingredients: string[];
   tags: string[];
   calories_approx: number;
 }
 
-const exercises: Exercise[] = [
+const exercises = [
+  {
+    name: 'Supino Reto com Barra (Cariani)',
+    description:
+      'Base do dia de peitoral no metodo Cariani. Treino curto e intenso, progressao de carga e falha concentrica na ultima serie.',
+    muscles: ['peitoral', 'deltoide anterior', 'triceps'],
+    category: 'forca',
+    difficulty: 'iniciante',
+    equipment: ['barra', 'banco'],
+    tags: ['peito', 'cariani', 'segunda', 'composto', 'falha concentrica'],
+    sets_recommended: '4',
+    reps_recommended: '6-10',
+    rest_seconds: 90,
+    division_day: 'CARIANI-SEG',
+    methodology: 'cariani',
+  },
+  {
+    name: 'Agachamento Livre (Cariani - Quadriceps)',
+    description:
+      'Terça no metodo Cariani: quadriceps com foco em composto pesado, progressao de carga e volume baixo por sessao.',
+    muscles: ['quadriceps', 'gluteos', 'isquiotibiais'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra', 'rack'],
+    tags: ['pernas', 'quadriceps', 'cariani', 'terca', 'composto'],
+    sets_recommended: '4',
+    reps_recommended: '6-10',
+    rest_seconds: 120,
+    division_day: 'CARIANI-TER',
+    methodology: 'cariani',
+  },
+  {
+    name: 'Puxada na Barra Fixa (Cariani)',
+    description:
+      'Quarta de costas completa no metodo Cariani. Prioriza força no inicio da sessao e contracao escapular limpa.',
+    muscles: ['latissimo do dorso', 'biceps', 'trapezio', 'romboides'],
+    category: 'forca',
+    difficulty: 'avancado',
+    equipment: ['barra fixa'],
+    tags: ['costas', 'cariani', 'quarta', 'composto'],
+    sets_recommended: '4',
+    reps_recommended: '6-10',
+    rest_seconds: 120,
+    division_day: 'CARIANI-QUA',
+    methodology: 'cariani',
+  },
+  {
+    name: 'Desenvolvimento Militar com Barra (Cariani)',
+    description:
+      'Quinta no metodo Cariani combina ombros com posteriores. Desenvolvimento militar como base para largura e densidade.',
+    muscles: ['deltoide anterior', 'deltoide medio', 'trapezio', 'triceps'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra', 'rack'],
+    tags: ['ombro', 'cariani', 'quinta', 'composto'],
+    sets_recommended: '4',
+    reps_recommended: '8-10',
+    rest_seconds: 90,
+    division_day: 'CARIANI-QUI',
+    methodology: 'cariani',
+  },
+  {
+    name: 'Rosca Direta com Barra (Cariani)',
+    description:
+      'Sexta de biceps, triceps e panturrilha no metodo Cariani. Cotovelos fixos e execucao sem balanco.',
+    muscles: ['biceps', 'braquial'],
+    category: 'forca',
+    difficulty: 'iniciante',
+    equipment: ['barra'],
+    tags: ['biceps', 'cariani', 'sexta', 'bracos'],
+    sets_recommended: '3',
+    reps_recommended: '8-10',
+    rest_seconds: 60,
+    division_day: 'CARIANI-SEX',
+    methodology: 'cariani',
+  },
+  {
+    name: 'Supino Reto com Barra (Muzy - Fase Forca)',
+    description:
+      'Supino na fase de força do Dr. Paulo Muzy: 4-6 repeticoes, carga alta e tecnica preservada antes de qualquer progressao.',
+    muscles: ['peitoral', 'deltoide anterior', 'triceps'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra', 'banco'],
+    tags: ['peito', 'muzy', 'fase forca', 'periodizacao'],
+    sets_recommended: '4',
+    reps_recommended: '4-6',
+    rest_seconds: 120,
+    division_day: 'MUZY-PEITO-TRI',
+    methodology: 'muzy',
+  },
+  {
+    name: 'Remada Curvada (Muzy)',
+    description:
+      'Remada curvada preferida pelo Dr. Muzy para espessura de costas. Tronco firme, barra ao umbigo e carga sem sacrificar tecnica.',
+    muscles: ['trapezio', 'romboides', 'latissimo', 'biceps'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra'],
+    tags: ['costas', 'muzy', 'espessura', 'favorito'],
+    sets_recommended: '4',
+    reps_recommended: '6-8',
+    rest_seconds: 90,
+    division_day: 'MUZY-COSTAS-BI',
+    methodology: 'muzy',
+  },
+  {
+    name: 'Agachamento Livre (Muzy)',
+    description:
+      'Agachamento no metodo Muzy com saude articular em primeiro lugar. Alterna fase de força e hipertrofia conforme periodizacao.',
+    muscles: ['quadriceps', 'gluteos', 'isquiotibiais', 'lombar'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra', 'rack'],
+    tags: ['pernas', 'muzy', 'saude articular'],
+    sets_recommended: '4',
+    reps_recommended: '6-10',
+    rest_seconds: 120,
+    division_day: 'MUZY-PERNAS',
+    methodology: 'muzy',
+  },
+  {
+    name: 'Desenvolvimento Militar (Muzy)',
+    description:
+      'Base do dia de ombros no metodo Muzy. Verticalizacao com controle, descanso adequado e tecnica acima da carga.',
+    muscles: ['deltoide anterior', 'deltoide medio', 'trapezio'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra', 'halteres'],
+    tags: ['ombro', 'muzy', 'periodizacao'],
+    sets_recommended: '4',
+    reps_recommended: '8-10',
+    rest_seconds: 90,
+    division_day: 'MUZY-OMBROS',
+    methodology: 'muzy',
+  },
+  {
+    name: 'Agachamento Livre (Ramon Dino)',
+    description:
+      'Ramon Dino usa compostos para desenvolvimento completo e simetria Classic Physique. Padrao frequente de 3-4 series de 10-12 reps.',
+    muscles: ['quadriceps', 'gluteos', 'isquiotibiais'],
+    category: 'forca',
+    difficulty: 'avancado',
+    equipment: ['barra', 'rack'],
+    tags: ['pernas', 'ramon dino', 'classic physique', 'composto'],
+    sets_recommended: '4',
+    reps_recommended: '10-12',
+    rest_seconds: 90,
+    division_day: 'RAMON-PERNAS',
+    methodology: 'ramon_dino',
+  },
+  {
+    name: 'Barra Fixa com Calistenia (Ramon Dino)',
+    description:
+      'Diferencial do Ramon Dino: calistenia integrada para antebracos, core e estabilizadores junto ao bodybuilding.',
+    muscles: ['latissimo do dorso', 'biceps', 'antebraco', 'core'],
+    category: 'forca',
+    difficulty: 'avancado',
+    equipment: ['barra fixa'],
+    tags: ['costas', 'ramon dino', 'calistenia', 'antebraco'],
+    sets_recommended: '4',
+    reps_recommended: '8-12',
+    rest_seconds: 90,
+    division_day: 'RAMON-COSTAS',
+    methodology: 'ramon_dino',
+  },
+  {
+    name: 'Supino com Variacoes (Ramon Dino)',
+    description:
+      'Supino reto, inclinado e declinado para peitoral completo, estetica e simetria de Classic Physique.',
+    muscles: ['peitoral', 'deltoide anterior', 'triceps'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra', 'halteres', 'banco'],
+    tags: ['peito', 'ramon dino', 'classic physique', 'simetria'],
+    sets_recommended: '4',
+    reps_recommended: '10-12',
+    rest_seconds: 90,
+    division_day: 'RAMON-PEITO',
+    methodology: 'ramon_dino',
+  },
+  {
+    name: 'Rosca Direta com Drop Set (Ramon Dino)',
+    description:
+      'Tecnica avancada usada por Ramon Dino: serie normal, reducao imediata de carga e continuacao sem descanso para maior estresse metabolico.',
+    muscles: ['biceps', 'braquial'],
+    category: 'forca',
+    difficulty: 'avancado',
+    equipment: ['barra', 'halteres'],
+    tags: ['biceps', 'ramon dino', 'drop set', 'tecnica avancada'],
+    sets_recommended: '3 + drop',
+    reps_recommended: '10-12 + 6-8 no drop',
+    rest_seconds: 90,
+    division_day: 'RAMON-BRACOS',
+    methodology: 'ramon_dino',
+  },
+  {
+    name: 'Elevacao Lateral (Ramon Dino)',
+    description:
+      'Foco em deltoide medio para proporcao e largura no Classic Physique, mantendo controle e simetria.',
+    muscles: ['deltoide medio'],
+    category: 'forca',
+    difficulty: 'iniciante',
+    equipment: ['halteres'],
+    tags: ['ombro', 'ramon dino', 'classic physique', 'simetria'],
+    sets_recommended: '4',
+    reps_recommended: '10-12',
+    rest_seconds: 60,
+    division_day: 'RAMON-OMBROS',
+    methodology: 'ramon_dino',
+  },
+  {
+    name: 'Supino Reto (Balestrin - Treino A)',
+    description:
+      'Treino A do ABCD para naturais intermediarios no estilo Balestrin: peito e triceps com volume moderado e intensidade alta.',
+    muscles: ['peitoral', 'triceps', 'deltoide anterior'],
+    category: 'forca',
+    difficulty: 'iniciante',
+    equipment: ['barra', 'banco'],
+    tags: ['peito', 'balestrin', 'abcd naturais', 'treino a'],
+    sets_recommended: '4',
+    reps_recommended: '8-12',
+    rest_seconds: 90,
+    division_day: 'BALESTRIN-A',
+    methodology: 'balestrin',
+  },
+  {
+    name: 'Agachamento (Balestrin - Treino B)',
+    description:
+      'Treino B do ABCD natural: pernas e abdomen, com agachamento como composto principal antes dos isolados.',
+    muscles: ['quadriceps', 'gluteos', 'isquiotibiais'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra', 'rack'],
+    tags: ['pernas', 'balestrin', 'abcd naturais', 'treino b'],
+    sets_recommended: '4',
+    reps_recommended: '8-12',
+    rest_seconds: 120,
+    division_day: 'BALESTRIN-B',
+    methodology: 'balestrin',
+  },
+  {
+    name: 'Remada Curvada (Balestrin - Treino C)',
+    description:
+      'Treino C do ABCD natural: costas e biceps, usando remada curvada como base de espessura.',
+    muscles: ['trapezio', 'romboides', 'latissimo', 'biceps'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra'],
+    tags: ['costas', 'balestrin', 'abcd naturais', 'treino c'],
+    sets_recommended: '4',
+    reps_recommended: '8-12',
+    rest_seconds: 90,
+    division_day: 'BALESTRIN-C',
+    methodology: 'balestrin',
+  },
+  {
+    name: 'Desenvolvimento com Halteres (Balestrin - Treino D)',
+    description:
+      'Treino D do ABCD natural: ombros, respeitando descanso de 3 a 4 dias entre o mesmo grupamento.',
+    muscles: ['deltoide anterior', 'deltoide medio', 'trapezio'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['halteres'],
+    tags: ['ombro', 'balestrin', 'abcd naturais', 'treino d'],
+    sets_recommended: '4',
+    reps_recommended: '8-12',
+    rest_seconds: 90,
+    division_day: 'BALESTRIN-D',
+    methodology: 'balestrin',
+  },
+  {
+    name: 'Agachamento Pesado (Ectomorfo)',
+    description:
+      'Ectomorfos priorizam poucos exercicios, compostos pesados, descanso maior e superavit calorico para ganhar massa.',
+    muscles: ['quadriceps', 'gluteos', 'isquiotibiais', 'lombar'],
+    category: 'forca',
+    difficulty: 'intermediario',
+    equipment: ['barra', 'rack'],
+    tags: ['ectomorfo', 'composto pesado', 'ganhar massa'],
+    sets_recommended: '5',
+    reps_recommended: '5-8',
+    rest_seconds: 120,
+    division_day: 'BIOTIPO-ECTO',
+    methodology: 'geral',
+    body_type: 'ectomorfo',
+  },
+  {
+    name: 'Circuito de Compostos (Endomorfo)',
+    description:
+      'Endomorfos combinam musculacao com cardio. Compostos grandes aumentam gasto calorico e preservam massa magra em deficit.',
+    muscles: ['corpo inteiro', 'quadriceps', 'peitoral', 'costas'],
+    category: 'forca',
+    difficulty: 'iniciante',
+    equipment: ['barra', 'halteres'],
+    tags: ['endomorfo', 'emagrecer', 'composto', 'deficit calorico'],
+    sets_recommended: '4',
+    reps_recommended: '10-15',
+    rest_seconds: 60,
+    division_day: 'HIIT',
+    methodology: 'geral',
+    body_type: 'endomorfo',
+  },
   [
     'Paralelas (triceps)',
     'Composto para triceps com descida controlada ate 90 graus. Evite inclinar demais o tronco para manter foco nos bracos.',
@@ -643,8 +948,9 @@ const exercises: Exercise[] = [
     0,
     'RECUPERACAO',
   ],
-].map(
-  ([
+].map((raw) => {
+  if (!Array.isArray(raw)) return raw as Exercise;
+  const [
     name,
     description,
     muscles,
@@ -656,7 +962,8 @@ const exercises: Exercise[] = [
     reps_recommended,
     rest_seconds,
     division_day,
-  ]) => ({
+  ] = raw;
+  return {
     name,
     description,
     muscles,
@@ -668,10 +975,65 @@ const exercises: Exercise[] = [
     reps_recommended,
     rest_seconds,
     division_day,
-  }),
-) as Exercise[];
+    methodology: 'geral',
+  } as Exercise;
+}) as Exercise[];
 
-const meals: Meal[] = [
+const meals = [
+  {
+    name: 'Hipercalorico do Ectomorfo',
+    description:
+      'Refeicao densa para ectomorfos em superavit calorico: aveia, ovos, banana, leite integral e pasta de amendoim.',
+    meal_type: 'cafe_manha',
+    objective: 'hipertrofia',
+    body_type: 'ectomorfo',
+    macros_approx: '40g proteina, 100g carboidrato, 30g gordura',
+    ingredients: [
+      'aveia',
+      'ovos inteiros',
+      'banana',
+      'leite integral',
+      'pasta de amendoim',
+    ],
+    tags: ['ectomorfo', 'hipercalorico', 'ganhar massa'],
+    calories_approx: 850,
+  },
+  {
+    name: 'Almoco de Bulking (Ectomorfo)',
+    description:
+      'Arroz integral, feijao, carne vermelha magra e azeite para aumentar calorias de qualidade em biotipo de dificil ganho.',
+    meal_type: 'almoco',
+    objective: 'hipertrofia',
+    body_type: 'ectomorfo',
+    macros_approx: '45g proteina, 80g carboidrato, 15g gordura',
+    ingredients: ['arroz integral', 'feijao', 'patinho', 'azeite'],
+    tags: ['ectomorfo', 'bulking', 'alto carboidrato'],
+    calories_approx: 650,
+  },
+  {
+    name: 'Cafe da Manha do Endomorfo',
+    description:
+      'Omelete de claras com vegetais para alto teor proteico, baixo carboidrato e maior saciedade em deficit calorico.',
+    meal_type: 'cafe_manha',
+    objective: 'emagrecimento',
+    body_type: 'endomorfo',
+    macros_approx: '30g proteina, 8g carboidrato, 8g gordura',
+    ingredients: ['claras de ovo', 'espinafre', 'tomate', 'azeite'],
+    tags: ['endomorfo', 'emagrecer', 'low carb', 'proteina alta'],
+    calories_approx: 220,
+  },
+  {
+    name: 'Almoco do Endomorfo',
+    description:
+      'Tilapia com legumes e porcao reduzida de arroz integral para emagrecimento com preservacao de massa magra.',
+    meal_type: 'almoco',
+    objective: 'emagrecimento',
+    body_type: 'endomorfo',
+    macros_approx: '38g proteina, 35g carboidrato, 5g gordura',
+    ingredients: ['tilapia', 'arroz integral', 'abobrinha', 'brocolis'],
+    tags: ['endomorfo', 'deficit calorico', 'peixe magro'],
+    calories_approx: 340,
+  },
   [
     'Shake Anabolico Matinal',
     'Shake de alta caloria para hipertrofia com banana, aveia, leite e whey ou albumina.',
@@ -852,8 +1214,9 @@ const meals: Meal[] = [
     ['pre-treino', 'pratico'],
     240,
   ],
-].map(
-  ([
+].map((raw) => {
+  if (!Array.isArray(raw)) return raw as Meal;
+  const [
     name,
     description,
     meal_type,
@@ -862,7 +1225,8 @@ const meals: Meal[] = [
     ingredients,
     tags,
     calories_approx,
-  ]) => ({
+  ] = raw;
+  return {
     name,
     description,
     meal_type,
@@ -871,8 +1235,8 @@ const meals: Meal[] = [
     ingredients,
     tags,
     calories_approx,
-  }),
-) as Meal[];
+  } as Meal;
+}) as Meal[];
 
 async function generateEmbedding(text: string): Promise<number[]> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -915,6 +1279,8 @@ async function main() {
       exercise.name,
       exercise.description,
       `Musculos: ${exercise.muscles.join(', ')}`,
+      `Metodologia: ${exercise.methodology ?? 'geral'}`,
+      `Biotipo: ${exercise.body_type ?? 'todos'}`,
       `Tags: ${exercise.tags.join(', ')}`,
     ].join('. ');
     const embedding = await generateEmbedding(text);
@@ -939,6 +1305,7 @@ async function main() {
       meal.description,
       `Tipo: ${meal.meal_type}`,
       `Objetivo: ${meal.objective}`,
+      `Biotipo: ${meal.body_type ?? 'todos'}`,
       `Tags: ${meal.tags.join(', ')}`,
     ].join('. ');
     const embedding = await generateEmbedding(text);

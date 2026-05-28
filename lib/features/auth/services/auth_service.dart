@@ -57,6 +57,10 @@ class AuthService {
     required double weightKg,
     required double heightCm,
     required String goal,
+    String? biotype,
+    String? bodyType,
+    String? preferredDivision,
+    String? preferredMethodology,
     String? medicalRestrictions,
     List<String>? dietaryRestrictions,
   }) async {
@@ -70,6 +74,10 @@ class AuthService {
       heightCm: heightCm,
       goal: goal,
       dietaryRestrictions: dietaryRestrictions,
+      biotype: biotype,
+      bodyType: bodyType,
+      preferredDivision: preferredDivision,
+      preferredMethodology: preferredMethodology,
       medicalRestrictions: medicalRestrictions,
     );
   }

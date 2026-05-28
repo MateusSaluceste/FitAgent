@@ -24,6 +24,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   );
   String _selectedGoal = 'Hipertrofia';
   String _preferredDivision = 'ABCDE';
+  String? _bodyType;
+  String _methodology = 'geral';
 
   @override
   void dispose() {
@@ -41,9 +43,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           name: _nameController.text.trim(),
           weightKg: int.tryParse(_weightController.text.trim()) ?? 0,
           heightCm: int.tryParse(_heightController.text.trim()) ?? 0,
-          biotype: 'Nao informado',
+          biotype: _bodyType ?? 'Nao informado',
+          bodyType: _bodyType,
           goal: _selectedGoal,
           medicalRestrictions: _restrictionsController.text.trim(),
+          preferredMethodology: _methodology,
           preferredDivision: _preferredDivision,
         ),
       );
@@ -137,6 +141,66 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         onChanged: (value) {
                           if (value == null) return;
                           setState(() => _selectedGoal = value);
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<String>(
+                        initialValue: _bodyType,
+                        decoration: const InputDecoration(
+                          labelText: 'Seu biotipo corporal',
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'ectomorfo',
+                            child: Text('Ectomorfo (dificil ganhar massa)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'mesomorfo',
+                            child: Text('Mesomorfo (responde bem ao treino)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'endomorfo',
+                            child: Text('Endomorfo (facilidade para engordar)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'nao_sei',
+                            child: Text('Nao sei / misto'),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _bodyType = value),
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<String>(
+                        initialValue: _methodology,
+                        decoration: const InputDecoration(
+                          labelText: 'Metodologia de treino',
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'cariani',
+                            child: Text('Renato Cariani (curto e intenso)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'muzy',
+                            child: Text('Dr. Paulo Muzy (periodizacao)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'ramon_dino',
+                            child: Text('Ramon Dino (classico + avancado)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'balestrin',
+                            child: Text('Julio Balestrin (ABCD natural)'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'geral',
+                            child: Text('Sem preferencia'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _methodology = value);
                         },
                       ),
                       const SizedBox(height: 16),

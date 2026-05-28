@@ -64,6 +64,10 @@ class _AuthGateState extends State<AuthGate> {
                       weightKg: profile.weightKg.toDouble(),
                       heightCm: profile.heightCm.toDouble(),
                       goal: profile.goal,
+                      biotype: profile.biotype,
+                      bodyType: profile.bodyType,
+                      preferredDivision: profile.preferredDivision,
+                      preferredMethodology: profile.preferredMethodology,
                       medicalRestrictions: profile.medicalRestrictions,
                     );
                     if (mounted) setState(() {});

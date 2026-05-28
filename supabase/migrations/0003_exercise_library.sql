@@ -10,7 +10,7 @@ create table if not exists public.exercise_library (
   duration_minutes int,
   calories_estimate int,
   tags text[],
-  embedding extensions.vector(3072),
+  embedding extensions.vector(768),
   created_at timestamptz default now()
 );
 

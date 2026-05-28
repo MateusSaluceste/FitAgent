@@ -27,7 +27,7 @@ create table if not exists public.meal_library (
   ingredients text[] default '{}',
   tags text[] default '{}',
   calories_approx integer,
-  embedding extensions.vector(3072),
+  embedding extensions.vector(768),
   created_at timestamptz default now()
 );
 

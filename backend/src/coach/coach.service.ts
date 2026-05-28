@@ -11,6 +11,7 @@ import {
   HarmCategory,
   Part,
 } from '@google/generative-ai';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 import { VectorSearchService } from '../common/vector-search.service';
 import { EmbeddingService } from '../common/embedding.service';
@@ -23,6 +24,9 @@ export class CoachService {
   private readonly logger = new Logger(CoachService.name);
   private readonly model?: GenerativeModel;
   private readonly modelName: string;
+  private readonly openRouterApiKey?: string;
+  private readonly openRouterModel: string;
+  private readonly supabase?: SupabaseClient;
 
   constructor(
     private readonly configService: ConfigService,
@@ -30,8 +34,27 @@ export class CoachService {
     private readonly embeddingService: EmbeddingService,
   ) {
     const apiKey = this.configService.get<string>('GEMINI_API_KEY');
+    const openRouterApiKey =
+      this.configService.get<string>('OPENROUTER_API_KEY');
+    const supabaseUrl = this.configService.get<string>('SUPABASE_URL');
+    const serviceRoleKey = this.configService.get<string>(
+      'SUPABASE_SERVICE_ROLE_KEY',
+    );
     this.modelName =
       this.configService.get<string>('GEMINI_MODEL') ?? 'gemini-2.5-flash';
+    this.openRouterApiKey =
+      openRouterApiKey &&
+      !openRouterApiKey.startsWith('your_') &&
+      openRouterApiKey.length > 20
+        ? openRouterApiKey
+        : undefined;
+    this.openRouterModel =
+      this.configService.get<string>('OPENROUTER_MODEL') ??
+      'openai/gpt-4o-mini';
+
+    if (supabaseUrl && serviceRoleKey && !serviceRoleKey.startsWith('your_')) {
+      this.supabase = createClient(supabaseUrl, serviceRoleKey);
+    }
 
     const looksLikePlaceholder =
       !apiKey ||
@@ -70,6 +93,10 @@ export class CoachService {
 
   async generateChatReply(body: ChatRequestDto, userId?: string) {
     this.logger.debug(`generateChatReply user=${userId ?? 'anon'}`);
+    if (this.hasMedicalConcern(body.message)) {
+      return this.medicalChatBlock();
+    }
+
     const medicalSafety = this.medicalSafetyInstruction(body.message);
     const historyText = (body.history ?? [])
       .map(
@@ -98,19 +125,25 @@ Coach:`.trim();
 
   async generateDietPlan(preferences?: string, userId?: string) {
     this.logger.debug(`generateDietPlan user=${userId ?? 'anon'}`);
+    const profile = await this.loadUserProfile(userId);
     return this.generateDiet(
-      { goal: preferences?.trim() || 'manutencao' },
+      { ...profile, goal: preferences?.trim() || profile.goal || 'manutencao' },
       preferences?.trim() || 'Dieta equilibrada com boa aderencia.',
     );
   }
 
   async generateDiet(userProfile: any, userMessage: string): Promise<string> {
+    if (this.hasMedicalConcern(userMessage)) {
+      return this.medicalDietBlock();
+    }
+
     const medicalSafety = this.medicalSafetyInstruction(userMessage);
     const queryText = `${userMessage} objetivo alimentar: ${
       userProfile.goal ?? ''
     } calorias: ${userProfile.daily_calories ?? ''}`;
     const embedding = await this.embeddingService.generateEmbedding(queryText);
     const objective = this.detectObjective(userProfile.goal);
+    const bodyType = this.detectBodyType(userProfile);
 
     const [cafeManha, almoco, lanchePreTreino, posTreino, jantar, ceia] =
       await Promise.all([
@@ -119,22 +152,43 @@ Coach:`.trim();
           'cafe_manha',
           objective,
           3,
+          bodyType,
         ),
-        this.vectorSearchService.searchMeals(embedding, 'almoco', objective, 3),
+        this.vectorSearchService.searchMeals(
+          embedding,
+          'almoco',
+          objective,
+          3,
+          bodyType,
+        ),
         this.vectorSearchService.searchMeals(
           embedding,
           'pre_treino',
           objective,
           2,
+          bodyType,
         ),
         this.vectorSearchService.searchMeals(
           embedding,
           'pos_treino',
           objective,
           2,
+          bodyType,
         ),
-        this.vectorSearchService.searchMeals(embedding, 'jantar', objective, 3),
-        this.vectorSearchService.searchMeals(embedding, 'ceia', objective, 2),
+        this.vectorSearchService.searchMeals(
+          embedding,
+          'jantar',
+          objective,
+          3,
+          bodyType,
+        ),
+        this.vectorSearchService.searchMeals(
+          embedding,
+          'ceia',
+          objective,
+          2,
+          bodyType,
+        ),
       ]);
 
     const formatMeal = (meal: {
@@ -167,6 +221,7 @@ PERFIL DO USUARIO:
       userProfile.height ?? userProfile.heightCm ?? '?'
     }cm
 - Meta calorica: ${userProfile.daily_calories ?? 'calcular automaticamente'}
+- Biotipo: ${bodyType ?? userProfile.body_type ?? userProfile.biotype ?? 'nao informado'}
 
 OPCOES DE REFEICOES (do banco vetorial):
 ${mealContext || 'Nenhuma refeicao encontrada no banco vetorial.'}
@@ -200,8 +255,9 @@ Responda SOMENTE com um JSON valido no seguinte formato:
 
   async generateWorkoutPlan(preferences?: string, userId?: string) {
     this.logger.debug(`generateWorkoutPlan user=${userId ?? 'anon'}`);
+    const profile = await this.loadUserProfile(userId);
     return this.generateWorkout(
-      { goal: preferences?.trim() || 'hipertrofia' },
+      { ...profile, goal: preferences?.trim() || profile.goal || 'hipertrofia' },
       preferences?.trim() || 'Treino de hipertrofia equilibrado e seguro.',
     );
   }
@@ -210,22 +266,30 @@ Responda SOMENTE com um JSON valido no seguinte formato:
     userProfile: any,
     userMessage: string,
   ): Promise<string> {
+    if (this.hasMedicalConcern(userMessage)) {
+      return this.medicalWorkoutBlock();
+    }
+
     const medicalSafety = this.medicalSafetyInstruction(userMessage);
+    const methodology = this.detectMethodology(userMessage, userProfile);
+    const bodyType = this.detectBodyType(userProfile);
     const queryText = `${userMessage} objetivo: ${
       userProfile.goal ?? ''
     } nivel: ${userProfile.level ?? ''} divisao: ${
       userProfile.preferred_division ?? userProfile.preferredDivision ?? ''
-    }`;
+    } metodologia: ${methodology ?? ''} biotipo: ${bodyType ?? ''}`;
     const embedding = await this.embeddingService.generateEmbedding(queryText);
-    const division = this.detectDivision(userMessage, userProfile);
+    const division = this.detectDivision(userMessage, userProfile, methodology);
 
-    const relevantExercises = division
-      ? await this.vectorSearchService.searchExercisesByDivision(
-          embedding,
-          division,
-          10,
-        )
-      : await this.vectorSearchService.searchExercises(embedding, 10);
+    const relevantExercises = await this.vectorSearchService.searchExercises(
+      embedding,
+      {
+        division,
+        methodology,
+        bodyType,
+      },
+      10,
+    );
 
     const exercisesContext =
       relevantExercises.length > 0
@@ -261,6 +325,8 @@ PERFIL DO USUARIO:
       userProfile.preferredDivision ??
       'nao definida'
     }
+- Metodologia preferida/detectada: ${methodology ?? userProfile.preferred_methodology ?? userProfile.preferredMethodology ?? 'sem preferencia'}
+- Biotipo: ${bodyType ?? userProfile.body_type ?? userProfile.biotype ?? 'nao informado'}
 
 EXERCICIOS DISPONIVEIS (do banco vetorial):
 ${exercisesContext}
@@ -293,6 +359,10 @@ Responda SOMENTE com um JSON valido no seguinte formato:
 
   async generateRecoveryCheck(body: RecoveryCheckRequestDto, userId?: string) {
     this.logger.debug(`generateRecoveryCheck user=${userId ?? 'anon'}`);
+    if (this.hasMedicalConcern(body.profileSummary)) {
+      return this.medicalChatBlock();
+    }
+
     const waterGlasses = Math.round(body.waterLiters * 4);
     const prompt = `
 Voce e um coach de bem-estar. Analise os dados de recuperacao do usuario e de recomendacoes em portugues.
@@ -313,6 +383,17 @@ Seja direto, motivador e empatico.`.trim();
 
   async estimateCalories(body: CalorieEstimateRequestDto, userId?: string) {
     this.logger.debug(`estimateCalories user=${userId ?? 'anon'}`);
+    if (this.hasMedicalConcern(body.description ?? '')) {
+      return JSON.stringify({
+        total_calories: 0,
+        protein_g: 0,
+        carbs_g: 0,
+        fat_g: 0,
+        breakdown: [],
+        tip: 'Voce mencionou uma questao medica, sintoma, medicamento ou condicao de saude. Procure um medico e um nutricionista habilitado antes de tomar decisoes alimentares. O FitAgent nao fornece orientacao medica.',
+      });
+    }
+
     const prompt = `
 Voce e um nutricionista. Estime as calorias e macros da refeicao descrita/mostrada.
 Se a descricao mencionar doenca, sintomas, remedios, alergias graves ou condicao medica, recomende procurar medico/nutricionista habilitado e nao prescreva tratamento.
@@ -348,26 +429,210 @@ Responda em JSON:
   }
 
   private async generate(input: string | Part[]) {
-    const model = this.requireModel();
+    if (!this.model && !this.openRouterApiKey) {
+      throw new InternalServerErrorException(
+        'Nenhum provedor de IA configurado. Configure GEMINI_API_KEY ou OPENROUTER_API_KEY no backend.',
+      );
+    }
+
+    if (this.model) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const result = await this.model.generateContent(input);
+          const text = result.response.text();
+          if (!text || text.trim().length === 0) {
+            throw new Error('Gemini retornou resposta vazia.');
+          }
+          return text.trim();
+        } catch (error) {
+          if (attempt < 3 && this.isTemporaryAiError(error)) {
+            await this.sleep(800 * attempt);
+            continue;
+          }
+
+          if (this.shouldFallbackToOpenRouter(error, input)) {
+            this.logger.warn(
+              `Gemini indisponivel, usando OpenRouter fallback: ${this.errorMessage(
+                error,
+              )}`,
+            );
+            return this.generateWithOpenRouter(input);
+          }
+
+          if (this.isQuotaError(error)) {
+            throw new InternalServerErrorException(
+              'A IA atingiu o limite temporario de uso. Tente novamente em alguns minutos.',
+            );
+          }
+
+          throw new InternalServerErrorException(
+            `Falha ao gerar resposta da IA: ${
+              error instanceof Error ? error.message : 'erro desconhecido'
+            }`,
+          );
+        }
+      }
+    }
+
+    return this.generateWithOpenRouter(input);
+  }
+
+  private async generateWithOpenRouter(input: string | Part[]): Promise<string> {
+    if (!this.openRouterApiKey) {
+      throw new InternalServerErrorException(
+        'A IA atingiu o limite temporario de uso. Configure OPENROUTER_API_KEY para fallback automatico.',
+      );
+    }
+
+    const prompt = this.promptText(input);
+    if (!prompt) {
+      throw new InternalServerErrorException(
+        'Fallback OpenRouter indisponivel para esta entrada. Tente novamente em alguns minutos.',
+      );
+    }
 
     try {
-      const result = await model.generateContent(input);
-      const text = result.response.text();
-      if (!text || text.trim().length === 0) {
-        throw new Error('Gemini retornou resposta vazia.');
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.openRouterApiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'http://localhost:8080',
+          'X-Title': 'FitAgent',
+        },
+        body: JSON.stringify({
+          model: this.openRouterModel,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.4,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        error?: { message?: string };
+      };
+
+      if (!response.ok) {
+        throw new Error(data.error?.message ?? `HTTP ${response.status}`);
       }
-      return text.trim();
+
+      const text = data.choices?.[0]?.message?.content?.trim();
+      if (!text) throw new Error('OpenRouter retornou resposta vazia.');
+      return text;
     } catch (error) {
       throw new InternalServerErrorException(
-        `Falha ao gerar resposta da IA: ${
-          error instanceof Error ? error.message : 'erro desconhecido'
-        }`,
+        `Fallback OpenRouter falhou: ${this.prettyAiError(error)}`,
       );
     }
   }
 
-  private detectDivision(message: string, profile: any): string | null {
+  private async loadUserProfile(
+    userId?: string,
+  ): Promise<Record<string, unknown>> {
+    if (!userId || !this.supabase) return {};
+
+    try {
+      const { data, error } = await this.supabase
+        .from('profiles')
+        .select(
+          'goal, weight_kg, height_cm, biotype, body_type, medical_restrictions, preferred_division, preferred_methodology',
+        )
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (error) throw new Error(error.message);
+      if (!data) return {};
+
+      return {
+        ...data,
+        weight: data.weight_kg,
+        height: data.height_cm,
+      };
+    } catch (error) {
+      this.logger.warn(`loadUserProfile: ${this.errorMessage(error)}`);
+      return {};
+    }
+  }
+
+  private detectDivision(
+    message: string,
+    profile: any,
+    methodology?: string | null,
+  ): string | null {
     const msg = this.normalize(message);
+    if (methodology === 'cariani') {
+      if (msg.includes('segunda') || msg.includes('peito')) return 'CARIANI-SEG';
+      if (msg.includes('terca') || msg.includes('quadriceps')) {
+        return 'CARIANI-TER';
+      }
+      if (msg.includes('quarta') || msg.includes('costas')) {
+        return 'CARIANI-QUA';
+      }
+      if (
+        msg.includes('quinta') ||
+        msg.includes('ombro') ||
+        msg.includes('posterior')
+      ) {
+        return 'CARIANI-QUI';
+      }
+      if (
+        msg.includes('sexta') ||
+        msg.includes('biceps') ||
+        msg.includes('triceps') ||
+        msg.includes('panturrilha')
+      ) {
+        return 'CARIANI-SEX';
+      }
+    }
+
+    if (methodology === 'muzy') {
+      if (msg.includes('peito') || msg.includes('triceps')) {
+        return 'MUZY-PEITO-TRI';
+      }
+      if (msg.includes('costas') || msg.includes('biceps')) {
+        return 'MUZY-COSTAS-BI';
+      }
+      if (msg.includes('perna') || msg.includes('quadriceps')) {
+        return 'MUZY-PERNAS';
+      }
+      if (msg.includes('ombro')) return 'MUZY-OMBROS';
+    }
+
+    if (methodology === 'ramon_dino') {
+      if (msg.includes('perna') || msg.includes('quadriceps')) {
+        return 'RAMON-PERNAS';
+      }
+      if (msg.includes('costas') || msg.includes('calistenia')) {
+        return 'RAMON-COSTAS';
+      }
+      if (msg.includes('peito') || msg.includes('supino')) return 'RAMON-PEITO';
+      if (
+        msg.includes('braco') ||
+        msg.includes('biceps') ||
+        msg.includes('triceps') ||
+        msg.includes('drop') ||
+        msg.includes('rest-pause')
+      ) {
+        return 'RAMON-BRACOS';
+      }
+      if (msg.includes('ombro')) return 'RAMON-OMBROS';
+    }
+
+    if (methodology === 'balestrin') {
+      if (msg.includes('treino a') || msg.includes('peito')) {
+        return 'BALESTRIN-A';
+      }
+      if (msg.includes('treino b') || msg.includes('perna')) {
+        return 'BALESTRIN-B';
+      }
+      if (msg.includes('treino c') || msg.includes('costas')) {
+        return 'BALESTRIN-C';
+      }
+      if (msg.includes('treino d') || msg.includes('ombro')) {
+        return 'BALESTRIN-D';
+      }
+    }
+
     if (
       msg.includes('braco') ||
       msg.includes('biceps') ||
@@ -417,6 +682,61 @@ Responda em JSON:
     );
   }
 
+  private detectMethodology(message: string, profile: any): string | null {
+    const msg = this.normalize(message);
+    if (
+      msg.includes('cariani') ||
+      msg.includes('curto e intenso') ||
+      msg.includes('falha concentrica')
+    ) {
+      return 'cariani';
+    }
+    if (
+      msg.includes('muzy') ||
+      msg.includes('peito e triceps') ||
+      msg.includes('costas e biceps') ||
+      msg.includes('periodizacao')
+    ) {
+      return 'muzy';
+    }
+    if (
+      msg.includes('ramon') ||
+      msg.includes('classic physique') ||
+      msg.includes('drop set') ||
+      msg.includes('rest-pause')
+    ) {
+      return 'ramon_dino';
+    }
+    if (
+      msg.includes('balestrin') ||
+      msg.includes('abcd natural') ||
+      msg.includes('natural intermediario')
+    ) {
+      return 'balestrin';
+    }
+
+    const preferred =
+      profile?.preferred_methodology ?? profile?.preferredMethodology;
+    if (typeof preferred !== 'string') return null;
+    const value = this.normalize(preferred);
+    if (value.includes('cariani')) return 'cariani';
+    if (value.includes('muzy')) return 'muzy';
+    if (value.includes('ramon')) return 'ramon_dino';
+    if (value.includes('balestrin')) return 'balestrin';
+    if (value === 'geral' || value.includes('sem preferencia')) return null;
+    return preferred;
+  }
+
+  private detectBodyType(profile: any): string | null {
+    const raw = profile?.body_type ?? profile?.bodyType ?? profile?.biotype;
+    if (typeof raw !== 'string') return null;
+    const value = this.normalize(raw);
+    if (value.includes('ecto')) return 'ectomorfo';
+    if (value.includes('endo')) return 'endomorfo';
+    if (value.includes('meso')) return 'mesomorfo';
+    return null;
+  }
+
   private medicalSafetyInstruction(message?: string): string {
     if (!message || !this.hasMedicalConcern(message)) return '';
     return [
@@ -425,17 +745,97 @@ Responda em JSON:
     ].join('\n');
   }
 
+  private medicalChatBlock(): string {
+    return [
+      'Voce mencionou dor, lesao, doenca, sintoma, medicamento ou outra questao medica.',
+      'Por seguranca, o FitAgent nao pode diagnosticar, prescrever tratamento, ajustar remedios, dizer se e seguro treinar ou montar conduta para esse caso.',
+      'Procure um medico para uma avaliacao profissional antes de seguir com treino, dieta ou qualquer mudanca de rotina.',
+      'Se a situacao envolver treino, depois da liberacao medica procure tambem um profissional de educacao fisica para adaptar os exercicios com seguranca.',
+    ].join('\n\n');
+  }
+
+  private medicalWorkoutBlock(): string {
+    return JSON.stringify({
+      days: this.weekdayLabels().map((day) => ({
+        day,
+        muscle_group: 'Avaliacao medica antes de treinar',
+        exercises: [
+          {
+            name: 'Sem treino prescrito por seguranca',
+            sets: 0,
+            reps: 'Procure um medico antes de treinar',
+            rest_seconds: 0,
+            notes:
+              'Como voce mencionou dor, lesao, sintoma, doenca ou medicamento, o FitAgent nao pode montar treino. Procure um medico para avaliacao e, depois da liberacao, treine com acompanhamento de profissional de educacao fisica.',
+          },
+        ],
+      })),
+      tips: [
+        'Procure um medico para avaliacao antes de seguir qualquer treino.',
+        'Nao ignore dor, tontura, lesao, sintomas ou efeitos de medicamentos.',
+        'Depois da liberacao medica, um profissional de educacao fisica pode adaptar o treino com seguranca.',
+      ],
+      weekly_notes:
+        'Por seguranca, o FitAgent nao prescreve treino quando ha dor, lesao, doenca, sintomas ou uso de medicamentos mencionados.',
+    });
+  }
+
+  private medicalDietBlock(): string {
+    return JSON.stringify({
+      days: this.weekdayLabels().map((day) => ({
+        day,
+        meals: [
+          {
+            time: '00:00',
+            name: 'Avaliacao profissional necessaria',
+            foods: [
+              'Procure um medico e um nutricionista habilitado antes de seguir dieta ou restricao alimentar.',
+            ],
+            macros: 'Nao aplicavel sem avaliacao profissional',
+            calories: 0,
+          },
+        ],
+        total_calories: 0,
+        total_protein: 0,
+      })),
+      hydration_liters: 0,
+      tips: [
+        'Procure um medico para avaliacao da condicao mencionada.',
+        'Para dieta, procure tambem um nutricionista habilitado.',
+        'O FitAgent nao prescreve dieta para doencas, sintomas, medicamentos ou situacoes medicas.',
+      ],
+    });
+  }
+
+  private weekdayLabels(): string[] {
+    return [
+      'Segunda-feira',
+      'Terca-feira',
+      'Quarta-feira',
+      'Quinta-feira',
+      'Sexta-feira',
+      'Sabado',
+      'Domingo',
+    ];
+  }
+
   private hasMedicalConcern(message: string): boolean {
     const value = this.normalize(message);
     return [
       'dor',
       'doenca',
+      'diabet',
+      'hipertens',
       'lesao',
+      'fratura',
+      'cirurgia',
       'machuc',
       'incapacidade',
       'medico',
       'remedio',
       'medicamento',
+      'anti-inflamatorio',
+      'insulina',
       'sintoma',
       'tontura',
       'febre',
@@ -447,6 +847,8 @@ Responda em JSON:
       'lombar',
       'cardiaco',
       'coracao',
+      'gravidez',
+      'gestante',
       'ansiedade',
       'depressao',
     ].some((term) => value.includes(term));
@@ -544,6 +946,70 @@ Responda em JSON:
     if (value.includes('triceps') || value.includes('tríceps'))
       groups.push('tríceps');
     return groups;
+  }
+
+  private errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : 'erro desconhecido';
+  }
+
+  private isTemporaryAiError(error: unknown): boolean {
+    const message = this.errorMessage(error).toLowerCase();
+    return (
+      !this.isQuotaError(error) &&
+      (message.includes('503') ||
+      message.includes('high demand') ||
+      message.includes('unavailable') ||
+      message.includes('overloaded') ||
+        message.includes('temporar'))
+    );
+  }
+
+  private shouldFallbackToOpenRouter(
+    error: unknown,
+    input: string | Part[],
+  ): boolean {
+    return (
+      !!this.openRouterApiKey &&
+      !!this.promptText(input) &&
+      (this.isTemporaryAiError(error) || this.isQuotaError(error))
+    );
+  }
+
+  private isQuotaError(error: unknown): boolean {
+    const message = this.errorMessage(error).toLowerCase();
+    return (
+      message.includes('429') ||
+      message.includes('too many requests') ||
+      message.includes('quota exceeded') ||
+      message.includes('rate-limit') ||
+      message.includes('rate limits')
+    );
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private promptText(input: string | Part[]): string | null {
+    if (typeof input === 'string') return input;
+    const text = input
+      .map((part) => ('text' in part ? part.text : ''))
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+    return text.length > 0 ? text : null;
+  }
+
+  private prettyAiError(error: unknown): string {
+    if (this.isQuotaError(error)) {
+      return 'limite temporario de uso atingido. Tente novamente em alguns minutos.';
+    }
+
+    if (this.isTemporaryAiError(error)) {
+      return 'provedor temporariamente instavel. Tente novamente em alguns minutos.';
+    }
+
+    return this.errorMessage(error);
   }
 
   private requireModel(): GenerativeModel {

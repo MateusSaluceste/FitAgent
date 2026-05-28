@@ -18,6 +18,8 @@ export interface ExerciseResult {
   reps_recommended?: string;
   rest_seconds?: number;
   division_day?: string;
+  methodology?: string;
+  body_type?: string;
   similarity: number;
 }
 
@@ -27,11 +29,18 @@ export interface MealResult {
   description: string;
   meal_type: string;
   objective: string;
+  body_type?: string;
   macros_approx?: string;
   ingredients?: string[];
   tags?: string[];
   calories_approx?: number;
   similarity: number;
+}
+
+export interface ExerciseSearchFilters {
+  division?: string | null;
+  methodology?: string | null;
+  bodyType?: string | null;
 }
 
 @Injectable()
@@ -66,14 +75,23 @@ export class VectorSearchService {
 
   async searchExercises(
     embedding: number[],
+    filtersOrMatchCount: ExerciseSearchFilters | number = {},
     matchCount = 8,
   ): Promise<ExerciseResult[]> {
     if (!this.supabase) return [];
 
+    const filters =
+      typeof filtersOrMatchCount === 'number' ? {} : filtersOrMatchCount;
+    const limit =
+      typeof filtersOrMatchCount === 'number' ? filtersOrMatchCount : matchCount;
+
     try {
       const { data, error } = await this.supabase.rpc('search_exercises', {
         query_embedding: this.embeddingService.formatVectorForPg(embedding),
-        match_count: matchCount,
+        filter_division: filters.division ?? null,
+        filter_methodology: filters.methodology ?? null,
+        filter_body_type: filters.bodyType ?? null,
+        match_count: limit,
       });
 
       if (error) throw new Error(error.message);
@@ -87,9 +105,17 @@ export class VectorSearchService {
   async searchExercisesByDivision(
     embedding: number[],
     division: string,
+    bodyTypeOrMatchCount: string | number | null = null,
     matchCount = 8,
   ): Promise<ExerciseResult[]> {
     if (!this.supabase) return [];
+
+    const bodyType =
+      typeof bodyTypeOrMatchCount === 'string' ? bodyTypeOrMatchCount : null;
+    const limit =
+      typeof bodyTypeOrMatchCount === 'number'
+        ? bodyTypeOrMatchCount
+        : matchCount;
 
     try {
       const { data, error } = await this.supabase.rpc(
@@ -97,7 +123,8 @@ export class VectorSearchService {
         {
           query_embedding: this.embeddingService.formatVectorForPg(embedding),
           filter_division: division,
-          match_count: matchCount,
+          filter_body_type: bodyType,
+          match_count: limit,
         },
       );
 
@@ -116,6 +143,7 @@ export class VectorSearchService {
     mealType?: string,
     objective?: string,
     matchCount = 5,
+    bodyType?: string | null,
   ): Promise<MealResult[]> {
     if (!this.supabase) return [];
 
@@ -124,6 +152,7 @@ export class VectorSearchService {
         query_embedding: this.embeddingService.formatVectorForPg(embedding),
         filter_type: mealType ?? null,
         filter_objective: objective ?? null,
+        filter_body_type: bodyType ?? null,
         match_count: matchCount,
       });
 
